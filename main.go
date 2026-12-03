@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/pprof"
+	"slices"
 	"strings"
 
 	kingpin "github.com/alecthomas/kingpin/v2"
@@ -159,12 +160,10 @@ func run() error {
 							return err
 						}
 
-						components := strings.Split(subPath, "/")
-						for _, component := range components {
-							for _, ignoredDir := range *ignoredDirs {
-								if component == ignoredDir {
-									return filepath.SkipDir
-								}
+						components := strings.SplitSeq(subPath, "/")
+						for component := range components {
+							if slices.Contains(*ignoredDirs, component) {
+								return filepath.SkipDir
 							}
 						}
 

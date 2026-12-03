@@ -1,20 +1,31 @@
-[![golines test](https://github.com/segmentio/golines/actions/workflows/test.yml/badge.svg)](https://github.com/segmentio/golines/actions/workflows/test.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/segmentio/golines)](https://goreportcard.com/report/github.com/segmentio/golines)
-[![GoDoc](https://godoc.org/github.com/segmentio/golines?status.svg)](https://godoc.org/github.com/segmentio/golines)
-
 # golines
 
 Golines is a Go code formatter that shortens long lines, in addition to all
 of the formatting fixes done by [`gofmt`](https://golang.org/cmd/gofmt/).
 
-## Maintenance
+> **Note:** This is a fork of [farbodsalimi/golines](https://github.com/farbodsalimi/golines/). The original repository will be archived in Q4 2025 (see Maintenance section below).
 
-As of late 2024, [segmentio/golines](https://github.com/segmentio/golines/) has
-functionally been in maintenance mode and several dependencies appear to be
-similarly unmaintained. At some point in Q4 2025, this repository
-[will be archived](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories)
-unless active maintainership can be found within Twilio Segment.
-The code will remain available and the terms of the license will not be changed.
+**Table of Content**
+- [golines](#golines)
+  - [Motivation](#motivation)
+  - [Examples](#examples)
+  - [Version support](#version-support)
+  - [Usage](#usage)
+  - [Options](#options)
+    - [Line length settings](#line-length-settings)
+      - [Dry-run mode](#dry-run-mode)
+      - [Comment shortening](#comment-shortening)
+      - [Custom formatters](#custom-formatters)
+      - [Generated files](#generated-files)
+      - [Chained method splitting](#chained-method-splitting)
+      - [Struct tag reformatting](#struct-tag-reformatting)
+  - [Developer Tooling Integration](#developer-tooling-integration)
+    - [vim-go](#vim-go)
+    - [Visual Studio Code](#visual-studio-code)
+    - [Goland](#goland)
+    - [Others](#others)
+  - [How It Works](#how-it-works)
+  - [Limitations](#limitations)
 
 ## Motivation
 
@@ -70,13 +81,13 @@ the `v0.9.x` or `v0.12.x` releases.
 First, install the tool. If you're using Go 1.21 or newer, run:
 
 ```text
-go install github.com/segmentio/golines@latest
+go install github.com/farbodsalimi/golines@latest
 ```
 
 Otherwise, for older Go versions, run:
 
 ```text
-go install github.com/segmentio/golines@v0.9.0
+go install github.com/farbodsalimi/golines@v0.9.0
 ```
 
 Then, run:
@@ -180,9 +191,10 @@ let g:go_fmt_options = {
 
 1. Install the [Run on Save](https://marketplace.visualstudio.com/items?itemName=emeraldwalk.RunOnSave) extension
 2. Go into the VSCode settings menu, scroll down to the section for the "Run on Save"
-  extension, click the "Edit in settings.json" link
+   extension, click the "Edit in settings.json" link
 3. Set the `emeraldwalk.runonsave` key as follows
    (adding other flags to the `golines` command as desired):
+
 ```
     "emeraldwalk.runonsave": {
         "commands": [
@@ -200,13 +212,13 @@ let g:go_fmt_options = {
 
 1. Go into the Goland settings and click "Tools" -> "File Watchers" then click the plus to create a new file watcher
 2. Set the following properties:
-   - __Name:__ `golines`
-   - __File type:__ `Go files`
-   - __Scope:__ `Project Files`
-   - __Program:__ `golines`
-   - __Arguments:__ `$FilePath$ -w`
-   - __Output paths to refresh:__ `$FilePath$`
-3. In the "Advanced Options" section uncheck the __Auto-save edited files to trigger the watcher__ setting
+   - **Name:** `golines`
+   - **File type:** `Go files`
+   - **Scope:** `Project Files`
+   - **Program:** `golines`
+   - **Arguments:** `$FilePath$ -w`
+   - **Output paths to refresh:** `$FilePath$`
+3. In the "Advanced Options" section uncheck the **Auto-save edited files to trigger the watcher** setting
 4. Confirm by clicking OK
 5. Activate your newly created file watcher in the Goland settings under "Tools" -> "Actions on save"
 
@@ -220,17 +232,17 @@ For each input source file, `golines` runs through the following process:
 
 1. Read the file, break it into lines
 2. Add a specially-formatted annotation (comment) to each line that's longer
-  than the configured maximum
+   than the configured maximum
 3. Use [Dave Brophy's](https://github.com/dave) excellent
-  [decorated syntax tree](https://github.com/dave/dst) library to parse the code
-  plus added annotations
+   [decorated syntax tree](https://github.com/dave/dst) library to parse the code
+   plus added annotations
 4. Do a depth-first traversal of the resulting tree, looking for nodes
-  that have an annotation on them
+   that have an annotation on them
 5. If a node is part of a line that's too long, shorten it by altering
-  the newlines around the node and/or its children
+   the newlines around the node and/or its children
 6. Repeat steps 2-5 until no more shortening can be done
 7. Run the base formatter (e.g., `gofmt`) over the results, write these to either
-  `stdout` or the source file
+   `stdout` or the source file
 
 See [this blog post](https://yolken.net/blog/cleaner-go-code-golines) for more technical details.
 

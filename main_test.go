@@ -4,7 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,8 +34,8 @@ func TestRunDir(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 
 	paths = &[]string{tmpDir}
-	writeOutput = boolPtr(false)
-	listFiles = boolPtr(false)
+	writeOutput = new(false)
+	listFiles = new(false)
 
 	writeTestFiles(t, testFiles, false, tmpDir)
 
@@ -57,7 +57,7 @@ func TestRunDir(t *testing.T) {
 		)
 	}
 
-	writeOutput = boolPtr(true)
+	writeOutput = new(true)
 	err = run()
 	assert.Nil(t, err)
 
@@ -86,8 +86,8 @@ func TestRunFilePaths(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 
 	paths = &[]string{}
-	writeOutput = boolPtr(true)
-	listFiles = boolPtr(false)
+	writeOutput = new(true)
+	listFiles = new(false)
 
 	writeTestFiles(t, testFiles, true, tmpDir)
 
@@ -119,7 +119,7 @@ func TestRunListFiles(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 
 	paths = &[]string{}
-	listFiles = boolPtr(true)
+	listFiles = new(true)
 
 	updatedTestFiles := map[string]string{
 		"test1.go": testFiles["test1.go"],
@@ -141,9 +141,7 @@ func TestRunListFiles(t *testing.T) {
 	}
 
 	actualPaths := strings.Split(strings.TrimSpace(output), "\n")
-	sort.Slice(actualPaths, func(i, j int) bool {
-		return actualPaths[i] < actualPaths[j]
-	})
+	slices.Sort(actualPaths)
 
 	assert.Equal(
 		t,
@@ -152,8 +150,9 @@ func TestRunListFiles(t *testing.T) {
 	)
 }
 
+//go:fix inline
 func boolPtr(b bool) *bool {
-	return &b
+	return new(b)
 }
 
 func writeTestFiles(

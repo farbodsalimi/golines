@@ -33,7 +33,7 @@ func PrettyDiff(path string, contents []byte, results []byte) error {
 	ansiRed := "\033[91m"
 	ansiBlue := "\033[94m"
 	ansiEnd := "\033[0m"
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		line = strings.TrimRight(line, " ")
 		switch {
 		case !term.IsTerminal(int(os.Stdout.Fd())) && len(line) > 0:

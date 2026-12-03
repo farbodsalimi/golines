@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/dave/dst"
@@ -15,13 +16,7 @@ var structTagRegexp = regexp.MustCompile("`([ ]*[a-zA-Z0-9_-]+:\".*\"[ ]*){2,}`"
 // HasMultiKeyTags returns whether the given lines have a multikey struct line.
 // It's used as an optimization step to avoid unnnecessary shortening rounds.
 func HasMultiKeyTags(lines []string) bool {
-	for _, line := range lines {
-		if structTagRegexp.MatchString(line) {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(lines, structTagRegexp.MatchString)
 }
 
 // FormatStructTags formats struct tags so that the keys within each block of fields are aligned.
@@ -146,7 +141,7 @@ func alignTags(fields []*dst.Field) {
 			if len(field.Names) > 0 || !invalidWidths {
 				lenRemaining := maxTagWidths[key] - lenUsed
 
-				for i := 0; i < lenRemaining; i++ {
+				for range lenRemaining {
 					tagComponents[len(tagComponents)-1] += " "
 				}
 			}

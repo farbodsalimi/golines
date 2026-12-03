@@ -261,9 +261,9 @@ func (s *Shortener) annotateLongLines(lines []string) ([]string, int) {
 // function above.
 func (s *Shortener) removeAnnotations(contents []byte) []byte {
 	cleanedLines := []string{}
-	lines := strings.Split(string(contents), "\n")
+	lines := strings.SplitSeq(string(contents), "\n")
 
-	for _, line := range lines {
+	for line := range lines {
 		if !IsAnnotation(line) {
 			cleanedLines = append(cleanedLines, line)
 		}
@@ -278,8 +278,8 @@ func (s *Shortener) shortenCommentsFunc(contents []byte) []byte {
 	cleanedLines := []string{}
 	words := []string{} // all words in a contiguous sequence of long comments
 	prefix := ""
-	lines := strings.Split(string(contents), "\n")
-	for _, line := range lines {
+	lines := strings.SplitSeq(string(contents), "\n")
+	for line := range lines {
 		if s.isComment(line) && !IsAnnotation(line) &&
 			!s.isGoDirective(line) &&
 			s.lineLen(line) > s.config.MaxLen {
