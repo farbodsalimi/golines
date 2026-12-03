@@ -1,11 +1,14 @@
 # golines
 
+[![test](https://github.com/farbodsalimi/golines/actions/workflows/test.yml/badge.svg)](https://github.com/farbodsalimi/golines/actions/workflows/test.yml) [![release](https://github.com/farbodsalimi/golines/actions/workflows/release.yml/badge.svg)](https://github.com/farbodsalimi/golines/actions/workflows/release.yml) [![build](https://github.com/farbodsalimi/golines/actions/workflows/build.yml/badge.svg)](https://github.com/farbodsalimi/golines/actions/workflows/build.yml)
+
 Golines is a Go code formatter that shortens long lines, in addition to all
 of the formatting fixes done by [`gofmt`](https://golang.org/cmd/gofmt/).
 
 > **Note:** This is a fork of [farbodsalimi/golines](https://github.com/farbodsalimi/golines/). The original repository will be archived in Q4 2025 (see Maintenance section below).
 
 **Table of Content**
+
 - [golines](#golines)
   - [Motivation](#motivation)
   - [Examples](#examples)
