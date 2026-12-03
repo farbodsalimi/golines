@@ -12,9 +12,7 @@ jobs:
           - macos-latest
           - windows-latest
         go:
-          - "1.23"
-          - "1.24"
-          - "1.25"
+          - "1.27"
     runs-on: ${{ matrix.os }}
     name: golines test (using go ${{ matrix.go }} on ${{ matrix.os }})
     steps:
