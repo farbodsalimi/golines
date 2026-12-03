@@ -150,11 +150,6 @@ func TestRunListFiles(t *testing.T) {
 	)
 }
 
-//go:fix inline
-func boolPtr(b bool) *bool {
-	return new(b)
-}
-
 func writeTestFiles(
 	t *testing.T,
 	fileContents map[string]string,
