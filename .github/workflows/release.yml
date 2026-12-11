@@ -1,15 +1,19 @@
 name: release
 
-on:
-  push:
-    tags:
-      - "*"
+# Tags main with the next version from its conventional commits (feat: minor,
+# fix: patch, !: major) and releases it.
+on: workflow_dispatch # manual trigger
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  goreleaser:
+  release:
+    if: github.ref == 'refs/heads/main'
     # using Ubuntu 22.04 should help maximize the
     # glibc compatibility across the board
     # without using a too-old-to-support version
@@ -21,10 +25,27 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.27"
+          go-version-file: go.mod
           cache: false
+
+      - name: Tag next version
+        id: tag
+        run: |
+          go install github.com/caarlos0/svu/v3@latest
+          current=$(svu current)
+          next=$(svu next)
+          if [ "$next" = "$current" ]; then
+            echo "No releasable commits since $current"
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git tag "$next"
+          git push origin "$next"
+          echo "released=true" >> "$GITHUB_OUTPUT"
+
       - name: release golines
         uses: goreleaser/goreleaser-action@v7
+        if: steps.tag.outputs.released == 'true'
         with:
           distribution: goreleaser
           version: "~> v2"

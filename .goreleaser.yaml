@@ -28,15 +28,34 @@ archives:
       - LICENSE
     wrap_in_directory: true
 
+checksum:
+  name_template: checksums.txt
+
 snapshot:
   version_template: "{{ incpatch .Version }}-pre+{{ .ShortCommit }}"
 
 changelog:
-  use: github
+  # Commit order (newest first), without hashes.
+  format: "{{ .Message }}"
   filters:
     exclude:
-      - "^docs:"
-      - "^test:"
+      - "^Initial commit$"
+      - "^docs(\\(.+\\))?:"
+      - "^test(\\(.+\\))?:"
+      - "^chore(\\(.+\\))?:"
+      - "^ci(\\(.+\\))?:"
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+    - title: Refactors
+      regexp: '^.*?refactor(\(.+\))??!?:.+$'
+      order: 2
+    - title: Other
+      order: 999
 
 announce:
   skip: true
