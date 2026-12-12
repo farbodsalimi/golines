@@ -66,12 +66,12 @@ func NewShortener(config ShortenerConfig) *Shortener {
 	var formatterComponents []string
 
 	if config.BaseFormatterCmd == "" {
-		_, err := exec.LookPath("goimports")
-		if err != nil {
-			formatterComponents = []string{"gofmt"}
-		} else {
-			formatterComponents = []string{"goimports"}
-		}
+		// Default to goimports, run in-process via golang.org/x/tools/imports
+		// (see formatSrc). goimports is a superset of gofmt: it formats Go code
+		// identically while also adding missing imports, removing unused ones,
+		// and grouping packages. Because it runs as a library, no goimports
+		// binary needs to be installed.
+		formatterComponents = []string{"goimports"}
 	} else {
 		formatterComponents = strings.Split(config.BaseFormatterCmd, " ")
 	}

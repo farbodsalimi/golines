@@ -142,14 +142,25 @@ with the `--shorten-comments` flag.
 
 #### Custom formatters
 
-By default, the tool will use [`goimports`](https://godoc.org/golang.org/x/tools/cmd/goimports)
-as the base formatter (if found on your `PATH`), otherwise it will revert to `gofmt`. In both
-cases the formatter runs in-process (via `golang.org/x/tools/imports` and `go/format`
-respectively) rather than as a subprocess, which is significantly faster on large inputs.
+By default, the tool uses [`goimports`](https://godoc.org/golang.org/x/tools/cmd/goimports)
+as the base formatter. `goimports` is a superset of `gofmt`: it formats Go code identically
+while also automatically adding missing imports, removing unused ones, and grouping packages.
+
+It runs **in-process** via the [`golang.org/x/tools/imports`](https://pkg.go.dev/golang.org/x/tools/imports)
+library rather than by shelling out to a `goimports` binary, so **no external `goimports`
+installation is required** and there is no `fork`/`exec` or pipe overhead per file. This is
+significantly faster on large inputs (see [Why this fork?](#why-this-fork)).
+
+> **Note:** The upstream `segmentio/golines` only defaulted to `goimports` when a `goimports`
+> binary was found on your `PATH`, and otherwise fell back to `gofmt`. This fork always uses
+> `goimports`. The only user-visible effect is that files with broken imports (unused or
+> missing) now get fixed by default even on machines without `goimports` installed; on code
+> with already-clean imports the output is unchanged.
 
 An explicit formatter can be set via the `--base-formatter` flag; the command provided here
-should accept its input via `stdin` and write its output to `stdout`. Custom formatters always
-run as a subprocess.
+should accept its input via `stdin` and write its output to `stdout`, and it runs as a
+subprocess. (Passing exactly `gofmt` or `goimports` with no extra arguments is still handled
+in-process.)
 
 #### Generated files
 
