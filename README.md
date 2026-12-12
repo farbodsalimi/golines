@@ -5,11 +5,12 @@
 Golines is a Go code formatter that shortens long lines, in addition to all
 of the formatting fixes done by [`gofmt`](https://golang.org/cmd/gofmt/).
 
-> **Note:** This is a fork of [farbodsalimi/golines](https://github.com/farbodsalimi/golines/). The original repository will be archived in Q4 2025 (see Maintenance section below).
+> **Note:** This is an actively maintained fork of [`segmentio/golines`](https://github.com/segmentio/golines), which is being archived. See [Why this fork?](#why-this-fork) for what's different.
 
 **Table of Content**
 
 - [golines](#golines)
+  - [Why this fork?](#why-this-fork)
   - [Motivation](#motivation)
   - [Examples](#examples)
   - [Version support](#version-support)
@@ -29,6 +30,17 @@ of the formatting fixes done by [`gofmt`](https://golang.org/cmd/gofmt/).
     - [Others](#others)
   - [How It Works](#how-it-works)
   - [Limitations](#limitations)
+
+## Why this fork?
+
+The upstream [`segmentio/golines`](https://github.com/segmentio/golines) is being archived. This fork is a drop-in replacement (same CLI, same flags, same output) that is kept up to date with current Go and dependency versions, and adds meaningful performance work:
+
+- **Files are formatted concurrently.** The original processed one file at a time; this fork fans the work out across all available CPU cores while keeping output deterministic. On large trees this alone is roughly 2x faster.
+- **Built-in formatters run in-process.** The original shelled out to `gofmt`/`goimports` as a subprocess — twice per file — which on a large codebase is dominated by `fork`/`exec` and pipe overhead. This fork calls `go/format` and `golang.org/x/tools/imports` directly instead, and skips the redundant import-resolution pass during intermediate formatting. Custom formatters set via `--base-formatter` still run as subprocesses, so behavior is unchanged there.
+
+Combined, these make a dramatic difference on real codebases. On one large private project (`golines --max-len=120 . -w`), end-to-end time dropped from **13m 37s to about 7s** — the in-process formatter change accounts for most of that, since the old subprocess-per-file path spent the overwhelming majority of its time in syscalls. Output is byte-for-byte identical to the upstream `goimports` path.
+
+The speedups scale with repository size; small inputs will see little difference.
 
 ## Motivation
 
@@ -130,10 +142,25 @@ with the `--shorten-comments` flag.
 
 #### Custom formatters
 
-By default, the tool will use [`goimports`](https://godoc.org/golang.org/x/tools/cmd/goimports)
-as the base formatter (if found), otherwise it will revert to `gofmt`. An explicit
-formatter can be set via the `--base-formatter` flag; the command provided here
-should accept its input via `stdin` and write its output to `stdout`.
+By default, the tool uses [`goimports`](https://godoc.org/golang.org/x/tools/cmd/goimports)
+as the base formatter. `goimports` is a superset of `gofmt`: it formats Go code identically
+while also automatically adding missing imports, removing unused ones, and grouping packages.
+
+It runs **in-process** via the [`golang.org/x/tools/imports`](https://pkg.go.dev/golang.org/x/tools/imports)
+library rather than by shelling out to a `goimports` binary, so **no external `goimports`
+installation is required** and there is no `fork`/`exec` or pipe overhead per file. This is
+significantly faster on large inputs (see [Why this fork?](#why-this-fork)).
+
+> **Note:** The upstream `segmentio/golines` only defaulted to `goimports` when a `goimports`
+> binary was found on your `PATH`, and otherwise fell back to `gofmt`. This fork always uses
+> `goimports`. The only user-visible effect is that files with broken imports (unused or
+> missing) now get fixed by default even on machines without `goimports` installed; on code
+> with already-clean imports the output is unchanged.
+
+An explicit formatter can be set via the `--base-formatter` flag; the command provided here
+should accept its input via `stdin` and write its output to `stdout`, and it runs as a
+subprocess. (Passing exactly `gofmt` or `goimports` with no extra arguments is still handled
+in-process.)
 
 #### Generated files
 

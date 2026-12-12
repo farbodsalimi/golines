@@ -16,6 +16,14 @@ test: vet
 vet:
 	go vet .
 
+.PHONY: bench
+bench:
+	go test -run=^$$ -bench=. -benchmem .
+
+.PHONY: bench-e2e
+bench-e2e:
+	./scripts/bench.sh
+
 .PHONY: regenerate
 regenerate:
 	REGENERATE_TEST_OUTPUTS=true go test .

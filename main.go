@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/pprof"
 	"slices"
 	"strings"
@@ -146,56 +147,119 @@ func run() error {
 			return err
 		}
 	} else {
-		// Read inputs from paths provided in arguments
-		for _, path := range *paths {
-			switch info, err := os.Stat(path); {
-			case err != nil:
-				return err
-			case info.IsDir():
-				// Path is a directory- walk it
-				err = filepath.Walk(
-					path,
-					func(subPath string, subInfo os.FileInfo, err error) error {
-						if err != nil {
-							return err
-						}
+		// Read inputs from paths provided in arguments. Gather every target
+		// file first (cheap, I/O-bound walk), then shorten them concurrently.
+		targets, err := gatherTargets(*paths)
+		if err != nil {
+			return err
+		}
+		return processTargets(shortener, targets)
+	}
 
-						components := strings.SplitSeq(subPath, "/")
-						for component := range components {
-							if slices.Contains(*ignoredDirs, component) {
-								return filepath.SkipDir
-							}
-						}
+	return nil
+}
 
-						if !subInfo.IsDir() && strings.HasSuffix(subPath, ".go") {
-							// Shorten file and generate output
-							contents, result, err := processFile(shortener, subPath)
-							if err != nil {
-								return err
-							}
-							err = handleOutput(subPath, contents, result)
-							if err != nil {
-								return err
-							}
-						}
+// gatherTargets expands the provided paths into an ordered list of .go files to
+// process, walking directories and skipping ignored dirs.
+func gatherTargets(paths []string) ([]string, error) {
+	var targets []string
 
-						return nil
-					},
-				)
-				if err != nil {
-					return err
-				}
-			default:
-				// Path is a file
-				contents, result, err := processFile(shortener, path)
-				if err != nil {
-					return err
-				}
-				err = handleOutput(path, contents, result)
-				if err != nil {
-					return err
-				}
+	for _, path := range paths {
+		switch info, err := os.Stat(path); {
+		case err != nil:
+			return nil, err
+		case info.IsDir():
+			err = filepath.Walk(
+				path,
+				func(subPath string, subInfo os.FileInfo, err error) error {
+					if err != nil {
+						return err
+					}
+
+					components := strings.SplitSeq(subPath, "/")
+					for component := range components {
+						if slices.Contains(*ignoredDirs, component) {
+							return filepath.SkipDir
+						}
+					}
+
+					if !subInfo.IsDir() && strings.HasSuffix(subPath, ".go") {
+						targets = append(targets, subPath)
+					}
+
+					return nil
+				},
+			)
+			if err != nil {
+				return nil, err
 			}
+		default:
+			targets = append(targets, path)
+		}
+	}
+
+	return targets, nil
+}
+
+// processTargets shortens the given files concurrently across GOMAXPROCS
+// workers while emitting output in the original path order, so stdout/list/
+// dry-run results stay deterministic. The Shortener is safe for concurrent use.
+//
+// Output is streamed as each file completes rather than buffered to the end: a
+// bounded look-ahead window caps how far the workers may run ahead of the
+// writer, keeping peak memory proportional to the worker count instead of to
+// the number of files.
+func processTargets(shortener *Shortener, targets []string) error {
+	n := len(targets)
+	if n == 0 {
+		return nil
+	}
+
+	type result struct {
+		contents []byte
+		output   []byte
+		err      error
+	}
+
+	results := make([]result, n)
+	done := make([]chan struct{}, n)
+	for i := range done {
+		done[i] = make(chan struct{})
+	}
+
+	workers := max(min(runtime.GOMAXPROCS(0), n), 1)
+	sem := make(chan struct{}, workers)
+	// Bounded look-ahead: workers may process at most 2*workers files beyond
+	// the one the writer is currently waiting on before blocking.
+	window := make(chan struct{}, workers*2)
+
+	go func() {
+		for i, path := range targets {
+			window <- struct{}{}
+			sem <- struct{}{}
+			go func(i int, path string) {
+				defer func() {
+					<-sem
+					close(done[i])
+				}()
+
+				contents, output, err := processFile(shortener, path)
+				results[i] = result{contents: contents, output: output, err: err}
+			}(i, path)
+		}
+	}()
+
+	for i := range targets {
+		<-done[i]
+		r := results[i]
+		results[i] = result{} // release for GC before moving on
+		<-window
+
+		if r.err != nil {
+			return r.err
+		}
+		if err := handleOutput(targets[i], r.contents, r.output); err != nil {
+			return err
 		}
 	}
 
