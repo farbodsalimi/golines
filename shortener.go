@@ -15,6 +15,7 @@ import (
 	"github.com/dave/dst"
 	"github.com/dave/dst/decorator"
 	log "github.com/sirupsen/logrus"
+	"golang.org/x/tools/imports"
 )
 
 var (
@@ -98,8 +99,11 @@ func (s *Shortener) Shorten(contents []byte) ([]byte, error) {
 	round := 0
 	var err error
 
-	// Do initial, non-line-length-aware formatting
-	contents, err = s.formatSrc(contents)
+	// Do initial, non-line-length-aware formatting. This pass only needs to
+	// normalize whitespace so the line-length annotation is accurate; import
+	// resolution (the expensive part of goimports) is deferred to the final
+	// pass. For gofmt this is already what formatSrc does.
+	contents, err = s.normalizeSrc(contents)
 	if err != nil {
 		return nil, fmt.Errorf("error formatting source: %+v", err)
 	}
@@ -191,10 +195,48 @@ func (s *Shortener) Shorten(contents []byte) ([]byte, error) {
 // formatSrc formats the provided source bytes using the configured "base" formatter (typically
 // goimports or gofmt).
 func (s *Shortener) formatSrc(contents []byte) ([]byte, error) {
-	if s.baseFormatter == "gofmt" {
-		return format.Source(contents)
+	// Run the built-in formatters in-process. formatSrc is called twice per
+	// file, so on large trees a fork/exec plus stdin/stdout pipe per call
+	// dominates runtime (mostly as system time). The library calls are
+	// behaviorally equivalent to piping through the respective binaries. Custom
+	// formatters (a different command, or extra args) still shell out.
+	if len(s.baseFormatterArgs) == 0 {
+		switch s.baseFormatter {
+		case "gofmt":
+			return format.Source(contents)
+		case "goimports":
+			return imports.Process("", contents, nil)
+		}
 	}
 
+	return s.execFormatter(contents)
+}
+
+// normalizeSrc does a format-only pass over the source, skipping the expensive
+// import-resolution work that goimports would otherwise perform. It is used for
+// the intermediate passes where only whitespace normalization matters; the
+// final formatSrc call still performs full import resolution.
+func (s *Shortener) normalizeSrc(contents []byte) ([]byte, error) {
+	if len(s.baseFormatterArgs) == 0 {
+		switch s.baseFormatter {
+		case "gofmt":
+			return format.Source(contents)
+		case "goimports":
+			return imports.Process(
+				"",
+				contents,
+				&imports.Options{Comments: true, TabIndent: true, TabWidth: 8, FormatOnly: true},
+			)
+		}
+	}
+
+	// Custom formatters can't be reduced to format-only, so run them as-is.
+	return s.execFormatter(contents)
+}
+
+// execFormatter runs the configured base formatter as an external subprocess,
+// piping contents through its stdin.
+func (s *Shortener) execFormatter(contents []byte) ([]byte, error) {
 	cmd := exec.Command(s.baseFormatter, s.baseFormatterArgs...)
 	stdinPipe, err := cmd.StdinPipe()
 	if err != nil {
